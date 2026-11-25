@@ -1,0 +1,662 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Grow a Garden 2D</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="A top-down pixel gardening game for Windows and Android. Plant anywhere, ride out the weather, sell giant fruit, and garden with friends in Garden Times.">
+<meta property="og:title" content="Grow a Garden 2D">
+<meta property="og:description" content="A top-down pixel gardening game for Windows and Android. Free download.">
+<meta property="og:image" content="media/shots/11_all_plants.png">
+<meta name="theme-color" content="#1d3a1f">
+<link rel="icon" type="image/png" href="media/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&family=Lexend:wght@400;500;600&display=swap">
+<style>
+/* Layout: one long walk through the garden. Video hero, then wood-framed panels laid on dark lawn,
+   each section a stop on the path: seed stall, weather, greenhouse, the village, the download stall. */
+:root {
+  --lawn: #1d3a1f;        /* page ground, the grass at night */
+  --lawn-deep: #142a16;   /* banded sections */
+  --moss: #2c5530;        /* raised surfaces on the lawn */
+  --parchment: #f3e2b8;   /* text on dark, the shop paper */
+  --ink: #2b1a0e;         /* text on parchment */
+  --bark: #8a5a2b;        /* wood frames, muted labels */
+  --muted: #b9c9a6;       /* secondary text on lawn */
+  --gold: #ffd23f;        /* the coin, the accent */
+  --leaf: #6ddc5a;        /* the PLAY button green */
+  --sky: #4fa8ff;
+  --font-display: "Jersey 10", "Arial Narrow", sans-serif;
+  --font-body: "Lexend", "Segoe UI", system-ui, sans-serif;
+  --gutter-l: max(16px, env(safe-area-inset-left, 0px));
+  --gutter-r: max(16px, env(safe-area-inset-right, 0px));
+  --wrap: 1120px;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  margin: 0;
+  background: var(--lawn);
+  color: var(--parchment);
+  font: 400 1rem/1.6 var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+img { max-width: 100%; }
+.px { image-rendering: pixelated; image-rendering: crisp-edges; }
+a { color: var(--gold); }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+[hidden] { display: none !important; }
+
+.wrap {
+  max-width: calc(var(--wrap) + 32px);
+  margin-inline: auto;
+  padding-left: var(--gutter-l);
+  padding-right: var(--gutter-r);
+}
+h1, h2, h3 { font-family: var(--font-display); font-weight: 400; line-height: 1.1; text-wrap: balance; margin: 0; }
+h2 { font-size: clamp(2.6rem, 6vw, 4rem); letter-spacing: .01em; }
+h3 { font-size: 2.1rem; }
+p { margin: 0; }
+.eyebrow {
+  font-family: var(--font-display); font-weight: 400; font-size: 1.2rem;
+  letter-spacing: .12em; text-transform: uppercase; color: var(--gold);
+}
+.lede { color: var(--muted); font-size: 1.08rem; max-width: 60ch; }
+
+/* --- in-game 9-slice frames --- */
+.panel {
+  border: 24px solid transparent;
+  border-image: url(media/ui/panel.png) 24 fill round;
+  color: var(--ink);
+  image-rendering: pixelated;
+}
+.panel-dark {
+  border: 24px solid transparent;
+  border-image: url(media/ui/panel_dark.png) 24 fill round;
+  image-rendering: pixelated;
+}
+.panel > *, .panel-dark > * { image-rendering: auto; }
+.slot {
+  border: 18px solid transparent;
+  border-image: url(media/ui/slot.png) 18 fill stretch;
+  image-rendering: pixelated;
+}
+
+.btn {
+  --img: url(media/ui/btn.png); --img-down: url(media/ui/btn_pressed.png);
+  display: inline-flex; align-items: center; justify-content: center; gap: .6em;
+  border: 12px solid transparent;
+  border-image: var(--img) 12 fill stretch;
+  image-rendering: pixelated;
+  padding: .1em .7em .3em;
+  font: 400 1.75rem/1.1 var(--font-display);
+  color: #fff8e6; text-decoration: none; text-shadow: 0 2px 0 rgba(0,0,0,.35);
+  cursor: pointer; background: none;
+  transition: transform .08s, filter .15s;
+}
+.btn:hover { filter: brightness(1.1); }
+.btn:active { border-image-source: var(--img-down); transform: translateY(2px); }
+.btn small { display: block; font: 500 .78rem/1.2 var(--font-body); opacity: .9; text-shadow: none; }
+.btn .label { text-align: left; }
+.btn img { width: 32px; height: 32px; flex: none; }
+.btn-green { --img: url(media/ui/btn_green.png); --img-down: url(media/ui/btn_green_pressed.png); }
+.btn-gold  { --img: url(media/ui/btn_gold.png);  --img-down: url(media/ui/btn_gold_pressed.png); color: #3a2405; text-shadow: 0 1px 0 rgba(255,255,255,.35); }
+.btn-blue  { --img: url(media/ui/btn_blue.png);  --img-down: url(media/ui/btn_blue_pressed.png); }
+.btn-sm { font-size: 1.35rem; border-width: 9px; border-image-width: 9px; padding: 0 .55em .15em; }
+
+/* --- header --- */
+body::before {
+  content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px);
+  z-index: 10; background: rgba(20, 42, 22, .92);
+}
+.top {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 9;
+  background: rgba(20, 42, 22, .88);
+  backdrop-filter: blur(6px);
+  border-bottom: 3px solid #0d1d0e;
+}
+.top .wrap { display: flex; align-items: center; gap: 1.5rem; min-height: 60px; }
+.top .brand { display: flex; align-items: center; gap: .6rem; text-decoration: none; color: var(--parchment); font: 400 1.6rem var(--font-display); }
+.top .brand img { width: 32px; height: 32px; }
+.top nav { display: flex; gap: 1.25rem; margin-left: auto; }
+.top nav a { color: var(--muted); text-decoration: none; font: 400 1.4rem var(--font-display); }
+.top nav a:hover { color: var(--parchment); }
+@media (max-width: 760px) { .top nav { display: none; } .top .btn { margin-left: auto; } }
+
+/* --- hero --- */
+.hero { position: relative; overflow: hidden; isolation: isolate; border-bottom: 6px solid #0d1d0e; }
+.hero video, .hero .poster {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2;
+  image-rendering: pixelated;
+}
+.hero::after {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 45%, rgba(8, 18, 9, .55), rgba(8, 18, 9, .2) 70%),
+    linear-gradient(to bottom, rgba(8, 18, 9, .2), rgba(8, 18, 9, .1) 50%, rgba(20, 42, 22, .95));
+}
+.hero .wrap {
+  display: grid; justify-items: center; text-align: center; gap: 1.5rem;
+  padding-block: clamp(4rem, 12vw, 8.5rem) clamp(3rem, 8vw, 5.5rem);
+}
+.hero h1 { margin: 0; line-height: 0; width: 100%; text-align: center; }
+.hero h1 img { width: min(100%, 1008px); height: auto; filter: drop-shadow(0 6px 0 rgba(0,0,0,.35)); }
+.hero .tag { font-size: clamp(1.05rem, 2.2vw, 1.3rem); max-width: 34ch; text-shadow: 0 2px 8px rgba(0,0,0,.8); }
+.dl-row { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: center; }
+.dl-row .btn { min-width: 250px; justify-content: flex-start; font-size: 2rem; }
+.hero .fine { font-size: .9rem; color: var(--parchment); opacity: .85; text-shadow: 0 1px 4px rgba(0,0,0,.9); }
+.hero .fine a { color: inherit; }
+.release-note { font-size: .9rem; color: var(--gold); text-shadow: 0 1px 4px rgba(0,0,0,.9); }
+
+/* --- sections --- */
+section { padding-block: clamp(3.5rem, 8vw, 6rem); }
+.band { background: var(--lawn-deep); border-block: 6px solid #0d1d0e; }
+.sec-head { display: grid; gap: .75rem; margin-bottom: 2.5rem; }
+
+/* seed shop */
+.shop { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .75rem; }
+@media (max-width: 960px) { .shop { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 520px) {
+  .shop { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
+  .seed { border-width: 12px; border-image-width: 12px; padding: .2rem 0 0; }
+  .seed .art { height: 60px; }
+  .seed b { font-size: 1.2rem; }
+  .seed .rar { font-size: .9rem; }
+  .seed .price { font-size: 1.1rem; }
+}
+@media (max-width: 340px) { .shop { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.seed { display: grid; justify-items: center; align-content: start; gap: .2rem; text-align: center; padding: .4rem .2rem .2rem; min-width: 0; }
+.seed .art { height: 78px; display: grid; place-items: center; }
+.seed .art img { transform-origin: center; transition: transform .2s; }
+.seed:hover .art img { transform: scale(1.12) rotate(-4deg); }
+.seed b { font: 400 1.45rem/1 var(--font-display); color: var(--parchment); }
+.seed .rar { font: 400 1.05rem/1 var(--font-display); letter-spacing: .06em; text-transform: uppercase; }
+.seed .price { display: inline-flex; align-items: center; gap: .3rem; font: 400 1.3rem/1 var(--font-display); color: var(--gold); font-variant-numeric: tabular-nums; }
+.seed .price img { width: 14px; height: 14px; }
+.shop-note { margin-top: 1.25rem; color: var(--muted); font-size: .95rem; }
+
+/* feature rows */
+.feature { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 3.5rem); align-items: center; }
+.feature + .feature { margin-top: clamp(3.5rem, 8vw, 6rem); }
+.feature.flip { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
+.feature.flip > .shot { order: 2; }
+@media (max-width: 820px) { .feature, .feature.flip { grid-template-columns: 1fr; } .feature.flip > .shot { order: 0; } }
+.feature .text { display: grid; gap: 1rem; min-width: 0; }
+.feature .text p { color: var(--muted); max-width: 52ch; }
+.shot {
+  margin: 0; position: relative;
+  border: 6px solid #0d1d0e; box-shadow: 0 0 0 3px var(--bark), 10px 10px 0 rgba(0,0,0,.3);
+  background: #000; line-height: 0;
+}
+.shot img { width: 100%; height: auto; aspect-ratio: 16 / 9; display: block; }
+.shot figcaption {
+  position: absolute; left: 10px; bottom: 10px; line-height: 1.2;
+  font: 400 1.15rem var(--font-display); background: rgba(20, 12, 4, .85); color: var(--parchment); padding: .2rem .5rem;
+}
+.chips { display: flex; flex-wrap: wrap; gap: .5rem; }
+.chip {
+  display: inline-flex; align-items: baseline; gap: .4rem;
+  font: 400 1.3rem var(--font-display); padding: .05rem .6rem;
+  background: rgba(0,0,0,.3); border: 2px solid currentColor;
+}
+.chip em { font-style: normal; color: var(--parchment); font-variant-numeric: tabular-nums; }
+.weather-tabs { display: flex; flex-wrap: wrap; gap: .5rem; }
+.weather-tabs button {
+  font: 400 1.3rem var(--font-display); color: var(--parchment); cursor: pointer;
+  background: var(--moss); border: 2px solid #0d1d0e; padding: .25rem .75rem;
+}
+.weather-tabs button[aria-pressed="true"] { background: var(--gold); color: var(--ink); }
+.weather-desc { min-height: 3.2em; color: var(--muted); }
+
+.seasons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; }
+@media (max-width: 460px) { .seasons { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.season { padding: .6rem .7rem; background: rgba(0,0,0,.25); border-top: 4px solid var(--c); display: grid; gap: .1rem; }
+.season b { font: 400 1.45rem var(--font-display); color: var(--c); }
+.season span { font-size: .85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.gear { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem; }
+@media (max-width: 460px) { .gear { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.gear div { display: grid; justify-items: center; gap: .3rem; padding: .7rem .3rem; background: rgba(0,0,0,.25); text-align: center; }
+.gear img { width: 48px; height: 48px; object-fit: contain; }
+.gear span { font: 400 1.2rem/1.05 var(--font-display); }
+
+/* garden times */
+.gt-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
+@media (max-width: 820px) { .gt-grid { grid-template-columns: 1fr; } }
+.gt-card { display: grid; gap: .9rem; align-content: start; min-width: 0; }
+.gt-card h3 { font-size: 2.5rem; color: var(--ink); }
+.gt-card .who { display: flex; align-items: flex-end; gap: 2px; height: 64px; }
+.gt-card .who img { width: 36px; height: auto; }
+.gt-card .meta { font: 400 1.3rem var(--font-display); color: var(--bark); letter-spacing: .06em; text-transform: uppercase; }
+.gt-card ul { margin: 0; padding-left: 1.2rem; display: grid; gap: .4rem; }
+.gt-card p, .gt-card li { color: #4a3218; }
+.gt-foot { margin-top: 1.5rem; color: var(--muted); max-width: 70ch; }
+
+/* gallery */
+.gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+@media (max-width: 820px) { .gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 460px) { .gallery { gap: .6rem; } .gallery .shot { border-width: 3px; } }
+.gallery button { all: unset; cursor: zoom-in; display: block; }
+.gallery button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+.gallery .shot { box-shadow: 0 0 0 3px var(--bark); transition: transform .15s; }
+.gallery button:hover .shot { transform: translateY(-3px); }
+dialog.lightbox { padding: 0; border: 0; background: transparent; max-width: min(96vw, 1280px); width: 100%; }
+dialog.lightbox::backdrop { background: rgba(5, 12, 6, .9); }
+dialog.lightbox .shot { box-shadow: 0 0 0 3px var(--bark); }
+dialog.lightbox .bar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-top: .75rem; font: 400 1.35rem var(--font-display); color: var(--parchment); }
+dialog.lightbox .bar div { display: flex; gap: .5rem; }
+
+/* download */
+.dl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
+@media (max-width: 820px) { .dl-grid { grid-template-columns: 1fr; } }
+.dl-card { display: grid; gap: 1rem; align-content: start; min-width: 0; }
+.dl-card header { display: flex; align-items: center; gap: .9rem; }
+.dl-card header svg { width: 40px; height: 40px; flex: none; fill: var(--parchment); }
+.dl-card h3 { font-size: 2.4rem; }
+.dl-card .req { color: var(--muted); font-size: .95rem; }
+.dl-card .btn { justify-self: start; }
+.dl-card .size { font: 400 1.25rem var(--font-display); color: var(--gold); font-variant-numeric: tabular-nums; }
+.dl-card ol { margin: 0; padding-left: 1.3rem; color: var(--muted); display: grid; gap: .35rem; font-size: .95rem; }
+.dl-card.recommended { position: relative; }
+.dl-card.recommended::before {
+  content: "For your device"; position: absolute; top: -40px; right: -8px;
+  font: 400 1.1rem var(--font-display); letter-spacing: .06em; text-transform: uppercase;
+  background: var(--gold); color: var(--ink); padding: .15rem .5rem;
+}
+
+.controls-wrap { margin-top: 3rem; overflow-x: auto; }
+.controls { width: 100%; border-collapse: collapse; }
+.controls caption { text-align: left; font: 400 2.1rem var(--font-display); margin-bottom: .75rem; }
+.controls td { padding: .55rem .5rem; border-bottom: 2px solid rgba(0,0,0,.35); vertical-align: middle; }
+.controls td:first-child { width: 46%; }
+kbd {
+  display: inline-block; min-width: 1.8em; text-align: center;
+  font: 400 1.2rem/1.2 var(--font-display); color: var(--ink);
+  background: var(--parchment); border: 2px solid var(--ink); border-bottom-width: 4px;
+  padding: 0 .35rem; margin: 2px 2px 2px 0;
+}
+
+/* footer */
+footer { padding-block: 3rem; background: #0f2010; color: var(--muted); font-size: .9rem; }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: center; justify-content: space-between; }
+footer .stalls { display: flex; gap: .5rem; align-items: flex-end; }
+footer .stalls img { height: 56px; width: auto; }
+footer nav { display: flex; gap: 1.25rem; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top"><img class="px" src="media/icon-192.png" alt="">Grow a Garden 2D</a>
+    <nav aria-label="Sections">
+      <a href="#seeds">Seeds</a>
+      <a href="#garden">The garden</a>
+      <a href="#garden-times">Garden Times</a>
+      <a href="#screenshots">Screenshots</a>
+    </nav>
+    <a class="btn btn-green btn-sm" href="#download">Download</a>
+  </div>
+</header>
+
+<main id="top">
+  <div class="hero">
+    <img class="poster" src="media/hero-poster.jpg" alt="">
+    <video id="hero-video" autoplay muted loop playsinline preload="metadata" poster="media/hero-poster.jpg" aria-hidden="true">
+      <source src="media/hero.mp4" type="video/mp4">
+    </video>
+    <div class="wrap">
+      <h1><img class="px" src="media/logo.png" width="336" height="78" alt="Grow a Garden 2D"></h1>
+      <p class="tag">A top-down pixel garden. Plant exactly where you click, ride out the weather, and sell the giant pumpkin.</p>
+      <div class="dl-row">
+        <a class="btn btn-green" data-dl="windows" href="https://github.com/MikeLiashenko/Grow_a_Garden2D/releases/latest/download/GrowAGarden2D.exe">
+          <svg viewBox="0 0 24 24" width="32" height="32" fill="currentColor" aria-hidden="true"><path d="M3 5.1 10.4 4v7.1H3zM11.4 3.9 21 2.5v8.6h-9.6zM3 12.1h7.4v7.1L3 18.1zM11.4 12.1H21v8.7l-9.6-1.4z"/></svg>
+          <span class="label">Windows<small>Free download</small></span>
+        </a>
+        <a class="btn btn-gold" data-dl="android" href="https://github.com/MikeLiashenko/Grow_a_Garden2D/releases/latest/download/GrowAGarden2D.apk">
+          <svg viewBox="0 0 24 24" width="32" height="32" fill="currentColor" aria-hidden="true"><path d="M17.5 9.6 19.3 6.5a.4.4 0 0 0-.7-.4l-1.8 3.2A10.6 10.6 0 0 0 12 8.3c-1.7 0-3.3.4-4.8 1L5.4 6.1a.4.4 0 1 0-.7.4l1.8 3.1A9.7 9.7 0 0 0 1.6 17h20.8a9.7 9.7 0 0 0-4.9-7.4zM7 14.3a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm10 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/></svg>
+          <span class="label">Android<small>APK, free</small></span>
+        </a>
+      </div>
+      <p class="release-note" data-release-note hidden></p>
+      <p class="fine">Version <span data-version>0.1</span> · Made with Godot · <a href="https://github.com/MikeLiashenko/Grow_a_Garden2D">Source on GitHub</a></p>
+    </div>
+  </div>
+
+  <!-- seed shop -->
+  <section id="seeds">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="eyebrow">The seed shop</span>
+        <h2>18 seeds, from a $12 carrot to a $4.5M tree</h2>
+        <p class="lede">The stall restocks every four minutes. Common seeds are always there. A Prismatic Starfall Tree shows up about once in a hundred restocks, so check back.</p>
+      </div>
+      <div class="shop" id="shop"></div>
+      <p class="shop-note">Price is what the seed costs in the shop. Every texture in the game is drawn by code, pixel by pixel.</p>
+    </div>
+  </section>
+
+  <!-- the garden -->
+  <section id="garden" class="band">
+    <div class="wrap">
+      <div class="feature">
+        <figure class="shot"><img class="px" src="media/shots/11_all_plants.png" width="640" height="360" alt="A garden full of grown plants: fruit trees, bamboo, pumpkins, a starfall tree" loading="lazy"><figcaption>Spring, day 1</figcaption></figure>
+        <div class="text">
+          <span class="eyebrow">Planting</span>
+          <h3>It grows where you click</h3>
+          <p>No grid. Seeds go exactly where you put them, so you can pack a bed with carrots or give an apple tree room to spread. Hold the mouse and sweep to plant a whole row, or sweep again to harvest it.</p>
+          <p>Some plants give one harvest. Others, like tomatoes and mangoes, keep growing new fruit. Every fruit has its own weight, and bigger fruit sells for more.</p>
+        </div>
+      </div>
+
+      <div class="feature flip">
+        <figure class="shot" id="weather-shot"><img class="px" src="media/shots/20_weather_storm.png" width="640" height="360" alt="The garden during a thunderstorm" loading="lazy"><figcaption id="weather-cap">Thunderstorm</figcaption></figure>
+        <div class="text">
+          <span class="eyebrow">Weather &amp; mutations</span>
+          <h3>Weather changes your fruit</h3>
+          <div class="weather-tabs" role="group" aria-label="Weather">
+            <button type="button" data-w="storm" aria-pressed="true">Thunderstorm</button>
+            <button type="button" data-w="golden_hour" aria-pressed="false">Golden Hour</button>
+            <button type="button" data-w="frost" aria-pressed="false">Frost</button>
+            <button type="button" data-w="night" aria-pressed="false">Night</button>
+          </div>
+          <p class="weather-desc" id="weather-desc" aria-live="polite">Plants grow twice as fast. Lightning shocks fruit, and a Shocked fruit sells for 100 times the price.</p>
+          <div class="chips" aria-label="Mutations and their sell multipliers">
+            <span class="chip" style="color:#6ec6ff">Wet <em>×2</em></span>
+            <span class="chip" style="color:#bfeaff">Chilled <em>×2</em></span>
+            <span class="chip" style="color:#b79bff">Moonlit <em>×2</em></span>
+            <span class="chip" style="color:#7fdcff">Frozen <em>×10</em></span>
+            <span class="chip" style="color:#ffd23f">Golden <em>×20</em></span>
+            <span class="chip" style="color:#ff7ae0">Rainbow <em>×50</em></span>
+            <span class="chip" style="color:#fff36b">Shocked <em>×100</em></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="feature">
+        <figure class="shot"><img class="px" src="media/shots/20b_season_2.png" width="640" height="360" alt="The garden in autumn, with orange-tinted grass" loading="lazy"><figcaption>Autumn, day 11</figcaption></figure>
+        <div class="text">
+          <span class="eyebrow">Seasons</span>
+          <h3>Four seasons, five days each</h3>
+          <p>Summer brings fast growth and Golden Hours. Winter slows everything down, and plants left outside can die of cold. Move your best plants into the greenhouse before the frost: it holds 20 and keeps them growing all year.</p>
+          <div class="seasons">
+            <div class="season" style="--c:#8ee05a"><b>Spring</b><span>Growth ×1.15</span></div>
+            <div class="season" style="--c:#ffd23f"><b>Summer</b><span>Growth ×1.3</span></div>
+            <div class="season" style="--c:#ff9a4a"><b>Autumn</b><span>Growth ×1.0</span></div>
+            <div class="season" style="--c:#bfeaff"><b>Winter</b><span>Growth ×0.6</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="feature flip">
+        <figure class="shot"><img class="px" src="media/shots/10_gear_shop.png" width="640" height="360" alt="The gear shop panel listing watering can, trowel, sickle and sprinklers" loading="lazy"><figcaption>Gear shop</figcaption></figure>
+        <div class="text">
+          <span class="eyebrow">Gear</span>
+          <h3>Sprinklers, totems and a lucky gnome</h3>
+          <p>Spend your coins on tools that speed things up. A Royal Sprinkler doubles growth around it. A Storm Totem calls a thunderstorm on demand. The Lucky Gnome triples your chances of Golden and Rainbow fruit nearby.</p>
+          <div class="gear">
+            <div><img class="px" src="media/sprites/item_gear_watering_can.png" alt=""><span>Watering Can</span></div>
+            <div><img class="px" src="media/sprites/item_gear_godly_sprinkler.png" alt=""><span>Royal Sprinkler</span></div>
+            <div><img class="px" src="media/sprites/item_gear_storm_totem.png" alt=""><span>Storm Totem</span></div>
+            <div><img class="px" src="media/sprites/item_gear_lucky_gnome.png" alt=""><span>Lucky Gnome</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- garden times -->
+  <section id="garden-times">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="eyebrow">Multiplayer</span>
+        <h2>The Garden Times</h2>
+        <p class="lede">Sign in with email or Google, add friends, and garden together. Two ways to play:</p>
+      </div>
+      <div class="gt-grid">
+        <article class="panel gt-card">
+          <div class="who" aria-hidden="true">
+            <img class="px" src="media/sprites/player_0_0.png" alt=""><img class="px" src="media/sprites/player_0_0.png" alt="" style="filter:hue-rotate(140deg)"><img class="px" src="media/sprites/player_0_0.png" alt="" style="filter:hue-rotate(250deg)"><img class="px" src="media/sprites/player_0_0.png" alt="" style="filter:hue-rotate(60deg)">
+          </div>
+          <span class="meta">Up to 4 players · one garden</span>
+          <h3>Garden Club</h3>
+          <p>Make a club, share the code, and grow one garden together. Everyone plants, waters and harvests in the same beds.</p>
+          <ul>
+            <li>Every member keeps a copy of the garden on their own device.</li>
+            <li>If the host leaves, the next player takes over and the garden carries on.</li>
+          </ul>
+        </article>
+        <article class="panel gt-card">
+          <div class="who" aria-hidden="true">
+            <img class="px" src="media/sprites/prop_stall_seed.png" alt="" style="width:96px"><img class="px" src="media/sprites/player_0_0.png" alt=""><img class="px" src="media/sprites/prop_stall_sell.png" alt="" style="width:96px">
+          </div>
+          <span class="meta">Up to 6 players · a garden each</span>
+          <h3>Open Village</h3>
+          <p>Press Play and land on a random server with other gardeners. Everyone has their own garden, and you can walk over and visit theirs.</p>
+          <ul>
+            <li>Bring your single-player garden along: upload a copy and it syncs to your account.</li>
+            <li>Find friends and see who is online.</li>
+          </ul>
+        </article>
+      </div>
+      <p class="gt-foot">Garden Times needs an internet connection. The single-player game works offline.</p>
+    </div>
+  </section>
+
+  <!-- screenshots -->
+  <section id="screenshots" class="band">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="eyebrow">Screenshots</span>
+        <h2>From the game, as it runs</h2>
+      </div>
+      <div class="gallery" id="gallery"></div>
+    </div>
+  </section>
+
+  <!-- download -->
+  <section id="download">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="eyebrow">Download</span>
+        <h2>Free on Windows and Android</h2>
+        <p class="lede">Your save stays on your device. Updates come out on the GitHub releases page.</p>
+      </div>
+      <div class="dl-grid">
+        <article class="panel-dark dl-card" data-card="windows">
+          <header>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.1 10.4 4v7.1H3zM11.4 3.9 21 2.5v8.6h-9.6zM3 12.1h7.4v7.1L3 18.1zM11.4 12.1H21v8.7l-9.6-1.4z"/></svg>
+            <div><h3>Windows</h3><p class="req">Windows 10 or 11, 64-bit · OpenGL 3.3 graphics</p></div>
+          </header>
+          <a class="btn btn-green" data-dl="windows" href="https://github.com/MikeLiashenko/Grow_a_Garden2D/releases/latest/download/GrowAGarden2D.exe">Download .exe</a>
+          <span class="size" data-size="windows" hidden></span>
+          <ol>
+            <li>Run <b>GrowAGarden2D.exe</b>. Nothing to install.</li>
+            <li>If Windows SmartScreen appears, click <b>More info</b>, then <b>Run anyway</b>.</li>
+          </ol>
+        </article>
+        <article class="panel-dark dl-card" data-card="android">
+          <header>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 9.6 19.3 6.5a.4.4 0 0 0-.7-.4l-1.8 3.2A10.6 10.6 0 0 0 12 8.3c-1.7 0-3.3.4-4.8 1L5.4 6.1a.4.4 0 1 0-.7.4l1.8 3.1A9.7 9.7 0 0 0 1.6 17h20.8a9.7 9.7 0 0 0-4.9-7.4zM7 14.3a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm10 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/></svg>
+            <div><h3>Android</h3><p class="req">64-bit phone or tablet (arm64) · landscape</p></div>
+          </header>
+          <a class="btn btn-gold" data-dl="android" href="https://github.com/MikeLiashenko/Grow_a_Garden2D/releases/latest/download/GrowAGarden2D.apk">Download .apk</a>
+          <span class="size" data-size="android" hidden></span>
+          <ol>
+            <li>Open the downloaded <b>GrowAGarden2D.apk</b>.</li>
+            <li>If asked, allow your browser to install unknown apps, then tap <b>Install</b>.</li>
+          </ol>
+        </article>
+      </div>
+
+      <div class="controls-wrap">
+        <table class="controls">
+          <caption>Controls on PC</caption>
+          <tbody>
+            <tr><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows, <kbd>Shift</kbd></td><td>Walk, run</td></tr>
+            <tr><td>Left click</td><td>Plant where you click, harvest, use the held item</td></tr>
+            <tr><td>Hold left and move</td><td>Sweep harvest, drag planting</td></tr>
+            <tr><td>Right click or <kbd>Q</kbd></td><td>Put the item away</td></tr>
+            <tr><td><kbd>1</kbd>–<kbd>9</kbd>, mouse wheel</td><td>Choose a hotbar item</td></tr>
+            <tr><td><kbd>E</kbd></td><td>Harvest around you</td></tr>
+            <tr><td><kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd> <kbd>B</kbd></td><td>Seed shop, gear shop, sell, backpack</td></tr>
+            <tr><td><kbd>Esc</kbd></td><td>Close, or pause</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="stalls" aria-hidden="true">
+      <img class="px" src="media/sprites/prop_stall_seed.png" alt="">
+      <img class="px" src="media/sprites/prop_fountain.png" alt="">
+      <img class="px" src="media/sprites/prop_stall_gear.png" alt="">
+    </div>
+    <nav aria-label="Links">
+      <a href="https://github.com/MikeLiashenko/Grow_a_Garden2D">GitHub</a>
+      <a href="https://github.com/MikeLiashenko/Grow_a_Garden2D/releases">All releases</a>
+      <a href="https://github.com/MikeLiashenko/Grow_a_Garden2D/blob/main/assets/sounds/CREDITS.md">Sound credits</a>
+    </nav>
+    <p>Grow a Garden 2D · made with Godot 4.7</p>
+  </div>
+</footer>
+
+<dialog class="lightbox" id="lightbox" aria-label="Screenshot">
+  <figure class="shot"><img class="px" id="lb-img" src="media/shots/11_all_plants.png" width="640" height="360" alt=""></figure>
+  <div class="bar">
+    <span id="lb-cap"></span>
+    <div>
+      <button class="btn btn-sm" type="button" id="lb-prev" aria-label="Previous screenshot">◀</button>
+      <button class="btn btn-sm" type="button" id="lb-next" aria-label="Next screenshot">▶</button>
+      <button class="btn btn-sm" type="button" id="lb-close">Close</button>
+    </div>
+  </div>
+</dialog>
+
+<script>
+(() => {
+  const REPO = "MikeLiashenko/Grow_a_Garden2D";
+
+  // --- seed shop, from scripts/core/game_data.gd ---
+  const RAR = {
+    common: ["Common", "#c9c9c9"], uncommon: ["Uncommon", "#6ddc5a"], rare: ["Rare", "#4fa8ff"],
+    legendary: ["Legendary", "#ffd23f"], mythical: ["Mythical", "#d66bff"], divine: ["Divine", "#ff7a3c"],
+    prismatic: ["Prismatic", "#7ff0ff"],
+  };
+  const SEEDS = [
+    ["carrot", "Carrot", "common", 12], ["tomato", "Tomato", "common", 45],
+    ["strawberry", "Strawberry", "uncommon", 350], ["daffodil", "Daffodil", "uncommon", 550],
+    ["corn", "Corn", "uncommon", 750], ["tulip", "Tulip", "rare", 950],
+    ["blueberry", "Blueberry", "rare", 1400], ["mushroom", "Mushroom", "rare", 2400],
+    ["bamboo", "Bamboo", "legendary", 3200], ["cactus", "Cactus", "legendary", 3600],
+    ["watermelon", "Watermelon", "legendary", 4200], ["mango", "Mango", "legendary", 6500],
+    ["coconut", "Coconut", "mythical", 14000], ["apple", "Apple", "mythical", 45000],
+    ["grape", "Grape Vine", "mythical", 110000], ["pumpkin", "Pumpkin", "divine", 140000],
+    ["dragon", "Dragon Fruit", "divine", 750000], ["starfall", "Starfall Tree", "prismatic", 4500000],
+  ];
+  const money = n => n >= 1e6 ? (n / 1e6).toString().replace(/\.0$/, "") + "M"
+    : n >= 1e3 ? (n / 1e3).toString().replace(/\.0$/, "") + "K" : String(n);
+  const shop = document.getElementById("shop");
+  for (const [id, name, rar, price] of SEEDS) {
+    const [rname, color] = RAR[rar];
+    const el = document.createElement("div");
+    el.className = "slot seed";
+    el.innerHTML = `<div class="art"><img class="px" src="media/sprites/fruit_${id}.png" alt=""></div>
+      <b>${name}</b><span class="rar" style="color:${color}">${rname}</span>
+      <span class="price"><img class="px" src="media/ui/coin.png" alt="">$${money(price)}</span>`;
+    const img = el.querySelector("img");
+    img.addEventListener("load", () => { const k = Math.max(2, Math.floor(64 / Math.max(img.naturalWidth, img.naturalHeight))); img.width = img.naturalWidth * k; img.height = img.naturalHeight * k; });
+    shop.append(el);
+  }
+
+  // --- weather switcher ---
+  const WEATHER = {
+    storm: ["20_weather_storm", "Thunderstorm", "Plants grow twice as fast. Lightning shocks fruit, and a Shocked fruit sells for 100 times the price."],
+    golden_hour: ["20_weather_golden_hour", "Golden Hour", "Sunlight may turn fruit Golden, worth 20 times as much. Golden Hours are most common in summer."],
+    frost: ["20_weather_frost", "Frost", "Fruit may turn Chilled. Fruit that is already Wet from the rain can freeze solid, worth 10 times as much."],
+    night: ["21_night", "Night", "The garden keeps growing after dark, and any fruit can turn Moonlit under the night sky."],
+  };
+  const wImg = document.querySelector("#weather-shot img"), wCap = document.getElementById("weather-cap"), wDesc = document.getElementById("weather-desc");
+  document.querySelectorAll(".weather-tabs button").forEach(b => b.addEventListener("click", () => {
+    const [file, name, desc] = WEATHER[b.dataset.w];
+    document.querySelectorAll(".weather-tabs button").forEach(o => o.setAttribute("aria-pressed", String(o === b)));
+    wImg.src = `media/shots/${file}.png`; wImg.alt = `The garden: ${name}`; wCap.textContent = name; wDesc.textContent = desc;
+  }));
+
+  // --- gallery + lightbox ---
+  const SHOTS = [
+    ["11_all_plants", "A garden in full fruit"], ["09_seed_shop", "The seed shop"],
+    ["14_top", "The greenhouse"], ["20_weather_golden_hour", "Golden Hour"],
+    ["13_market", "The market stalls outside the gate"], ["21_night", "Night falls"],
+    ["10c_greenhouse", "Storing plants for winter"], ["20_weather_frost", "Frost"],
+    ["20_weather_storm", "Thunderstorm"],
+  ];
+  const gallery = document.getElementById("gallery");
+  SHOTS.forEach(([file, cap], i) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.setAttribute("aria-label", "Open screenshot: " + cap);
+    b.innerHTML = `<figure class="shot"><img class="px" src="media/shots/${file}.png" width="640" height="360" alt="${cap}" loading="lazy"></figure>`;
+    b.addEventListener("click", () => openLb(i));
+    gallery.append(b);
+  });
+  const lb = document.getElementById("lightbox"), lbImg = document.getElementById("lb-img"), lbCap = document.getElementById("lb-cap");
+  let cur = 0;
+  function showLb(i) {
+    cur = (i + SHOTS.length) % SHOTS.length;
+    const [file, cap] = SHOTS[cur];
+    lbImg.src = `media/shots/${file}.png`; lbImg.alt = cap; lbCap.textContent = `${cap} · ${cur + 1}/${SHOTS.length}`;
+  }
+  function openLb(i) { showLb(i); if (lb.showModal) lb.showModal(); else lb.setAttribute("open", ""); }
+  document.getElementById("lb-prev").addEventListener("click", () => showLb(cur - 1));
+  document.getElementById("lb-next").addEventListener("click", () => showLb(cur + 1));
+  document.getElementById("lb-close").addEventListener("click", () => lb.close());
+  lb.addEventListener("click", e => { if (e.target === lb) lb.close(); });
+  lb.addEventListener("keydown", e => { if (e.key === "ArrowLeft") showLb(cur - 1); if (e.key === "ArrowRight") showLb(cur + 1); });
+
+  // --- hero video: still image for reduced motion ---
+  const video = document.getElementById("hero-video");
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { video.removeAttribute("autoplay"); video.pause(); video.hidden = true; }
+
+  // --- point out the right download for this device ---
+  const isAndroid = /Android/i.test(navigator.userAgent);
+  const recommended = isAndroid ? "android" : /Windows/i.test(navigator.userAgent) ? "windows" : null;
+  if (recommended) document.querySelector(`[data-card="${recommended}"]`).classList.add("recommended");
+  if (isAndroid) { const row = document.querySelector(".dl-row"); row.prepend(row.querySelector('[data-dl="android"]')); }
+
+  // --- latest release from GitHub: real file links, version and size ---
+  const mb = b => (b / 1048576).toFixed(b < 10485760 ? 1 : 0) + " MB";
+  fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: "application/vnd.github+json" } })
+    .then(r => {
+      if (r.status === 404) return { missing: true };
+      if (!r.ok) throw new Error(r.status);
+      return r.json();
+    })
+    .then(rel => {
+      const note = document.querySelector("[data-release-note]");
+      if (rel.missing) {
+        note.textContent = "The first build is on its way. The buttons will work as soon as it is published.";
+        note.hidden = false;
+        document.querySelectorAll("[data-dl]").forEach(a => { a.href = `https://github.com/${REPO}/releases`; });
+        return;
+      }
+      document.querySelectorAll("[data-version]").forEach(s => s.textContent = rel.tag_name.replace(/^v/i, ""));
+      const find = ext => (rel.assets || []).find(a => a.name.toLowerCase().endsWith(ext));
+      for (const [kind, ext] of [["windows", ".exe"], ["android", ".apk"]]) {
+        const asset = find(ext);
+        document.querySelectorAll(`[data-dl="${kind}"]`).forEach(a => { a.href = asset ? asset.browser_download_url : rel.html_url; });
+        const size = document.querySelector(`[data-size="${kind}"]`);
+        if (asset) { size.textContent = `${asset.name} · ${mb(asset.size)} · ${new Date(rel.published_at).toLocaleDateString()}`; size.hidden = false; }
+      }
+    })
+    .catch(() => { /* offline or rate-limited: the default /releases/latest/download links still work */ });
+})();
+</script>
+</body>
+</html>
